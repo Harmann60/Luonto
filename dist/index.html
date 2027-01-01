@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luonto — Car-free day hikes in Finland</title>
+<meta name="description" content="Find a hike in Finland that fits your day. Compare public transport, allow for a missed bus and split a ride to a trail.">
+<meta name="theme-color" content="#173e31">
+<link rel="icon" href="mark.svg"><link rel="preload" as="image" href="assets/nuuksio.jpg">
+<link rel="preload" as="font" type="font/woff" crossorigin href="assets/Fraunces_400Regular.woff">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="panel.css">
+<script src="planner.js" defer></script><script src="ui.js" defer></script>
+</head>
+<body>
+<div class="hero" id="top">
+  <div class="scenes" aria-hidden="true"><img class="onscreen" fetchpriority="high" src="assets/nuuksio.jpg" alt=""><img src="assets/sipoonkorpi.jpg" alt=""><img src="assets/kauhaneva.jpg" alt=""></div>
+  <header class="frame"><a href="#top" class="brand" aria-label="Luonto">Luonto</a>
+  <nav id="navigation"></nav><div id="utilities"></div></header>
+  <div class="frame stage">
+    <div class="headline"><h1 id="headline"></h1><p id="subtitle"></p></div>
+    <div id="gallery"></div>
+  </div>
+</div>
+<main>
+  <div class="frame">
+    <form id="planner"></form>
+    <section id="results" aria-labelledby="resultTitle">
+      <div id="toolbar"></div>
+      <div id="message" role="status"></div>
+      <div id="grid"></div>
+    </section>
+    <section id="rideCall"></section>
+    <footer><a href="#top" class="brand" aria-label="Luonto">Luonto</a><div id="footer"></div></footer>
+  </div>
+</main>
+<dialog id="panel" aria-labelledby="panelHeading"><div id="panelInner"></div></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>
