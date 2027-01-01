@@ -1,3 +1,7 @@
+# Transit
+
+Timetables and predictions © Helsinki Region Transport (HSL) 2027, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [HSL open data](https://www.hsl.fi/en/hsl/open-data) was filtered to selected lines, days, stops and transfer pairs. The timetable was supplied on 1 January 2027. The import date is also recorded in the generated schedule. The app combines this with on-demand [trip updates](https://hsldevcom.github.io/gtfs_rt/) and Luonto's own estimates. HSL does not endorse this independent project.
+
 # Photography
 
 These regional photographs illustrate the private prototype. Credits link to the pages where the images were found. Rights remain with the original photographers and publishers. Confirm reuse rights or replace the images before public distribution.

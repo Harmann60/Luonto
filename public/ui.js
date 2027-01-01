@@ -14,7 +14,15 @@ const area=i=>parks[i]+' '+L('National Park','kansallispuisto','nationalpark');
 const rideName=()=>L('Shared rides','Kimppakyydit','Samåkning');
 const saveName=()=>L('Saved','Tallennetut','Sparat');
 const guideName=()=>L('How it works','Näin se toimii','Så fungerar det');
-const sample=()=>L('Summer preview · Sample times and estimated fares','Kesäesimerkki · Arvioidut aikataulut ja hinnat','Sommarvy · Exempeltider och uppskattade priser');
+const fmtDay=day=>new Intl.DateTimeFormat(['en-GB','fi-FI','sv-SE'][lang],{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(day));
+const scheduleLabel=day=>'HSL · '+fmtDay(day)+' · '+L('Helsinki time','Suomen aikaa','Finsk tid');
+const feedStatus=()=>fresh()?L('HSL updated','HSL päivitetty','HSL uppdaterat')+' '+finClock.format(new Date(feed.stamp*1000)).slice(11):L('Scheduled times','Aikatauluajat','Tidtabellstider');
+const liveLabel=()=>L('live','reaaliaika','realtid');
+const oldDay=()=>L('Choose a date within the HSL timetable.','Valitse päivä HSL:n aikataulukaudelta.','Välj ett datum inom HSL:s tidtabellsperiod.');
+function normalize(s){
+ return {...s,date:s.date||defaults.date};
+}
+for(const id in saved)saved[id]=normalize(saved[id]);
 const svgPaths={
  bookmark:'<path d="M6 4a1 1 0 011-1h10a1 1 0 011 1v17l-6-4-6 4z"/>',
  globe:'<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/>',
@@ -76,16 +84,22 @@ function bookmark(t){
  const on=!!saved[t.id];
  return `<button type="button" class="bookmark ${on?'on':''}" data-action="save:${t.id}" aria-pressed="${on}" aria-label="${on?L('Remove','Poista','Ta bort'):L('Save','Tallenna','Spara')} ${t.name}">${icon('bookmark')}</button>`;
 }
-const stats=t=>`<span class="stats"><span>${icon('route')}${km(t.km)}</span><span>${icon('clock')}${dur(plan(t,activeSettings()).duration)}</span><span>${icon('hill')}${gradeNames()[t.grade]}</span></span>`;
+const stats=t=>`<span class="stats"><span>${icon('route')}${km(t.km)}</span><span>${icon('clock')}${dur(walking(t.minutes,activeSettings()))}</span><span>${icon('hill')}${gradeNames()[t.grade]}</span></span>`;
 const place=t=>`<span class="place">${icon('pin')}${area(t.park)}</span>`;
 const activeSettings=()=>current?.settings||state;
 function resultList(){
  const matches=findTrips(state);
  const n=[state.grade!==-1,state.park!==-1,state.pace!==1,state.sort!==0].filter(Boolean).length;
  $('toolbar').innerHTML=`<div class="bar"><h2 id="resultTitle">${L('Trails for your day','Retket päivääsi','Leder för din dag')}</h2><div class="tools"><label class="toggle"><input id="backup" type="checkbox" role="switch" ${state.backup?'checked':''}>${L('Allow for a missed bus','Varaudu myöhästymiseen','Marginal för missad buss')}</label>${button('filters',icon('sliders')+L('Filters','Suodattimet','Filter')+(n?' ('+n+')':''),'chip')}</div></div>`;
- $('message').innerHTML=`${matches.length} ${L(matches.length===1?'trail':'trails',matches.length===1?'reitti':'reittiä',matches.length===1?'led':'leder')} · ${button('guide',L('Summer demo · Estimated prices and times','Kesädemo · Arvioidut hinnat ja ajat','Sommardemo · Uppskattade priser och tider'))}`;
+ $('toolbar').insertAdjacentHTML('beforeend',`<div class="serviceDay"><label>${L('Trip date','Retkipäivä','Resdag')}<input type="date" id="day" min="${finNow().day}" max="${schedule.last}" value="${state.date}" required></label><span>${L('Helsinki time','Suomen aikaa','Finsk tid')}</span></div>`);
+ $('message').innerHTML=`${matches.length} ${L(matches.length===1?'trail':'trails',matches.length===1?'reitti':'reittiä',matches.length===1?'led':'leder')} · ${button('guide','HSL · '+(state.date===finNow().day?feedStatus():L('Timetable','Aikataulu','Tidtabell'))+' · '+L('Estimated fares','Hinta-arviot','Uppskattade priser'))}`;
  $('grid').innerHTML=matches.map(({t,back,cost})=>`<article class="trail" data-id="${t.id}"><button type="button" class="tile" data-action="detail:${t.id}"><span class="photo"><img src="assets/${t.id}.jpg" alt=""></span>${place(t)}<span class="name">${t.name}</span>${stats(t)}<span class="tripCost">${icon('bus')}${L('Back at','Paluu','Tillbaka')} ${clock(back)} <b>~${eur(cost)}</b></span></button>${bookmark(t)}</article>`).join('')||
  `<div class="empty"><h3>${L('No trail fits this plan','Sopivia reittejä ei löytynyt','Ingen led passar planen')}</h3><p>${state.budget<6.7?L('Try a transport budget of €7 or more.','Kokeile vähintään 7 € matkabudjettia.','Prova en resebudget på minst 7 €.'):L('Try an earlier start, a later return or fewer filters.','Kokeile aikaisempaa lähtöä, myöhempää paluuta tai vähemmän suodattimia.','Prova en tidigare start, en senare hemresa eller färre filter.')}</p>${button('reset',L('Reset trip','Palauta oletukset','Återställ resa'),'primary')}</div>`;
+ if(!inRange(state.date)||state.date<finNow().day){
+  $('grid').innerHTML=`<div class="empty"><h3>${oldDay()}</h3><p>HSL · ${schedule.first} – ${schedule.last}</p>${link(urls.transit,'HSL')}</div>`;
+ }else if(state.date===finNow().day&&finNow().mins>=state.by){
+  $('grid').innerHTML=`<div class="empty"><h3>${L('Your return time has passed','Paluuaika on jo mennyt','Din returtid har passerat')}</h3>${button('reset',L('Plan tomorrow','Suunnittele huomiselle','Planera för imorgon'),'primary')}</div>`;
+ }
 }
 function showResults(){
  const top=$('planner').getBoundingClientRect().top+scrollY-24;
@@ -110,41 +124,80 @@ function filters(){
 }
 
 const photoCredits={"nuuksio":"https://kauppa.retkipaikka.fi/fi_FI/palvelut/nuuksion-kansallispuiston-palvelut","sipoonkorpi":"https://www.luontoon.fi/se/cuozahagat/sipoonkorven-kansallispuisto","kauhaneva":"https://www.luontoon.fi/en/articles/history-of-kauhaneva-pohjankangas-national-park","haukka":"https://www.komoot.com/smarttour/e1106367774/haukankierros-trail-nuuksio-national-park","kalkki":"https://www.havumetsavyohyke.com/blog/sipoonkorpi-kansallispuisto","maahinen":"https://www.visitfinland.com/en/product/1ff53ef6-0457-4532-902c-f8932701cdd2/best-of-nuuksio-in-one-hour/","punarinta":"https://www.hagerlund.net/en/hiking-trails-of-helsinki-region/punarinnankierros-nuuksio-route","solvalla":"https://www.hagerlund.net/en/hiking-trails-of-helsinki-region/maahisenkierros-nuuksio","paivatar":"https://www.luontoon.fi/fi/reitit/paivattarenpolku-espoo-109095","knuters":"https://www.luontoon.fi/fi/kohteet/sipoonkorven-kansallispuisto/palvelut/yrityksille-ja-ryhmille","salomaa":"https://www.visitfinland.com/en/product/d402ad09-98a5-400b-b2e0-c4421e1b50a8/kauhaneva-pohjankangas-national-park/","korppi":"https://www.oneman-onemap.com/en/2018/09/23/through-nuuksio-national-park-on-the-korpinkierros-trail/","haltia":"https://www.visitfinland.com/en/product/ea1c9fd7-23cf-441f-9c86-8f132ebe27c8/nuuksio-view-point-hike/","ride":"https://www.luontoon.fi/fi/reitit/kauhalammin-kierros-kauhajoki-36627"};
-function describe(t,settings){
- const p=plan(t,settings),origin=origins[settings.origin][lang];
+function describe(t,settings,p){
+ const origin=origins[settings.origin][lang];
  const row=(time,name,note)=>[clock(time),name,note];
- const road=`${t.via} · ${L('Bus','Bussi','Buss')} ${t.line}`;
- const minToWalk=dur(p.connector);
+ const walk=dur(p.connector);
+ const leg=l=>row(l.dep,l.line+' · '+l.from+' ('+l.code+')',
+   (l.liveDep?liveLabel()+' · ':'')+l.to+' '+clock(l.arr)+(l.liveArr?' · '+liveLabel():''));
  const path=[
- row(settings.start,origin,road),
- row(p.arrive,t.stop,`${minToWalk} ${L('on foot to the trail','kävelyä polulle','till fots till leden')}`),
+ ...p.out.map(leg),
+ row(p.arrive,t.stop,`${walk} ${L('on foot to the trail','kävelyä polulle','till fots till leden')}`),
  row(p.begin,t.name,`${km(t.km)} · ${dur(p.duration)} + ${L('30 min break','30 min tauko','30 min paus')}`),
- row(p.finish,L('Finish the hike','Vaellus päättyy','Vandringen slutar'),`${minToWalk} ${L('back to the stop','takaisin pysäkille','till hållplatsen')}`),
- row(p.bus,`${t.stop} · ${t.line}`,`${L('At the stop by','Pysäkillä klo','Vid hållplatsen kl.')} ${clock(p.stopTime)} · ${dur(p.bus-p.stopTime)} ${L('to spare','pelivaraa','marginal')}`),
- row(p.back,origin,`${dur(settings.by-p.back)} ${L('before your deadline','ennen takarajaa','före din sluttid')}`)];
- const later=L('Next bus','Seuraava bussi','Nästa buss')+' '+clock(p.bus+60)+' · '+L('back at','paluu','tillbaka')+' '+clock(p.later);
- const status=p.later<=settings.by?L('A second bus fits your day.','Myös seuraava bussi sopii.','Du hinner även med nästa buss.'):L('The next bus would be too late.','Seuraava bussi olisi liian myöhäinen.','Nästa buss kommer för sent.');
+ row(p.finish,L('Finish the hike','Vaellus päättyy','Vandringen slutar'),`${walk} ${L('back to the stop','takaisin pysäkille','till hållplatsen')}`),
+ row(p.stopTime,t.stop,`${dur(p.bus-p.stopTime)} ${L('before departure','ennen lähtöä','före avgång')}`),
+ ...p.home.map(leg),
+ row(p.back,origin,`${dur(settings.by-p.back)||'0 min'} ${L('before your deadline','ennen takarajaa','före din sluttid')}`)];
+ const later=p.spare?p.spare.map(l=>l.line+' · '+l.from+' '+clock(l.dep)).join(' / ')+' · '+L('back at','paluu','tillbaka')+' '+clock(p.later):'';
+ const status=!p.spare?L('No later connection found.','Myöhempää yhteyttä ei löytynyt.','Ingen senare förbindelse hittades.'):p.later<=settings.by?L('A second bus fits your day.','Myös seuraava bussi sopii.','Du hinner även med nästa buss.'):L('The next bus would be too late.','Seuraava bussi olisi liian myöhäinen.','Nästa buss kommer för sent.');
  const fare=L('Estimated return fare','Arvioitu meno-paluuhinta','Uppskattat pris tur och retur')+' '+eur(p.cost);
- const advice=L('Check HSL departures and trail conditions before you leave.','Tarkista HSL:n aikataulut ja reitin kunto ennen lähtöä.','Kontrollera HSL:s avgångar och ledens skick före avfärd.');
- return {p,path,later,status,fare,advice};
+ const advice=L('Check HSL departures, daylight and trail conditions before you leave.','Tarkista HSL:n aikataulut, valoisa aika ja reitin kunto ennen lähtöä.','Kontrollera HSL:s avgångar, dagsljus och ledens skick före avfärd.');
+ return {path,later,status,fare,advice};
 }
 function detail(t,settings,from=''){
- current={t,settings:{...settings}};
+ const p=plan(t,settings);
+ if(!p?.fits){resultList();toast(L('Timetable updated. Choose another trip.','Aikataulu päivittyi. Valitse toinen retki.','Tidtabellen ändrades. Välj en annan resa.'));return}
+ current={t,settings:{...settings},p};
  backTo=from;
- const {p,path,later,status,fare,advice}=describe(t,settings);
+ const {path,later,status,fare,advice}=describe(t,settings,p);
  panel(`${place(t)}${heading(t.name)}${stats(t)}<p>${t.desc[lang]}</p>
- <div class="notice"><b>${sample()}</b>${fare} · ${L('per person','henkilöltä','per person')}</div>
+ <div class="notice"><b>${scheduleLabel(settings.date)}</b>${fare} · ${L('per person','henkilöltä','per person')}
+ ${settings.date===finNow().day?'<div>'+feedStatus()+'</div>':''}</div>
  <ol class="timeline">${path.map(([time,n,desc])=>`<li><time>${time}</time><div>${n}<small>${desc}</small></div></li>`).join('')}</ol>
  <div class="notice ${p.later>settings.by?'warn':''}"><b>${status}</b>${later}</div>
  <div class="subtle">${advice}</div>
  <div class="linkrow">${link(urls.transit,L('HSL journey planner','HSL Reittiopas','HSL Reseplaneraren'))}${link(urls[t.url],L('Trail guide','Reittiopas','Ledbeskrivning'))}${link(urls.access,L('Bus stops','Bussipysäkit','Hållplatser'))}</div>
  <div class="actions">${button('offline',L('Save offline','Tallenna tiedostoon','Spara offline'),'primary')}${button('ride:'+t.id,icon('people')+rideName(),'secondary')}</div>
+ <div id="liveBoard" class="box" aria-live="polite"></div>
  ${from?`<div class="actions">${button('saved',saveName(),'secondary')}</div>`:''}`,t.id,bookmark(t));
+ drawBoard();
+ if(!fresh())refreshUpdates();
 }
+function drawBoard(){
+ const box=$('liveBoard');
+ if(!box||!current)return;
+ const now=finNow(),route=current.t.paths[current.settings.origin];
+ const next=departures(route.slice(-2).split('').reverse().join(''),now.day).filter(l=>l.dep>=now.mins).slice(0,3);
+ box.innerHTML=`<h3>${current.t.stop} · ${L('Today','Tänään','Idag')}</h3><div class="subtle">${feedStatus()} · ${L('Helsinki time','Suomen aikaa','Finsk tid')}</div>`+
+ (next.map(l=>`<div class="busrow"><b>${clock(l.dep)}</b><span>${l.line} · ${l.to} · ${l.code}</span><small>${l.liveDep?liveLabel():L('scheduled','aikataulu','tidtabell')}</small></div>`).join('')||
+ `<p>${L('No more departures in this timetable today.','Ei enempää lähtöjä tässä aikataulussa tänään.','Inga fler avgångar i denna tidtabell idag.')}</p>`)+
+ button('board',L('Refresh departures','Päivitä lähdöt','Uppdatera avgångar'),'chip');
+}
+let checking=false;
+async function refreshUpdates(manual=false){
+ if(checking)return;
+ checking=true;
+ try{
+  const r=await fetch('/api/updates',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+  if(!r.ok)throw Error();
+  const data=await r.json();
+  if(!data.changes||!Number.isFinite(data.stamp))throw Error();
+  updateFeed(data);
+ }catch{if(!fresh())updateFeed(null)}
+ finally{checking=false}
+ drawBoard();
+ if(state.date===finNow().day&&!$('day').matches(':focus'))resultList();
+ if(manual&&$('liveBoard')){
+   const status=document.createElement('div');status.className='subtle';
+   status.textContent=fresh()?feedStatus():L('Live updates unavailable. Showing the timetable.','Reaaliaikatietoja ei ole saatavilla. Näytetään aikataulu.','Realtidsdata saknas. Tidtabellen visas.');
+   $('liveBoard').append(status);
+ }
+}
+setInterval(()=>{if(!document.hidden&&($('liveBoard')||state.date===finNow().day))refreshUpdates()},45000);
 function download(){
- const {t,settings}=current;
- const {path,later,status,fare,advice}=describe(t,settings);
- const content=['Luonto  /  '+t.name,area(t.park),sample(),advice,'',t.desc[lang],fare,'',...path.map(parts=>parts.join('   ')),'',status,later,'',urls[t.url],urls.transit,urls.access].join(String.fromCharCode(10));
+ const {t,settings,p}=current;
+ const {path,later,status,fare,advice}=describe(t,settings,p);
+ const content=['Luonto  /  '+t.name,area(t.park),scheduleLabel(settings.date),advice,'',t.desc[lang],fare,'',...path.map(parts=>parts.join('   ')),'',status,later,'',urls[t.url],urls.transit,urls.access].join(String.fromCharCode(10));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));a.download='Luonto-'+t.name+'.txt';
  $('panelInner').appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
@@ -172,24 +225,23 @@ function savedList(){
  const trips=Object.entries(saved).filter(([id])=>byId(id));
  const item=(img,title,sub,action,remove)=>`<div class="mini"><button data-action="${action}"><img src="assets/${img}.jpg" alt=""><span><b>${title}</b><span class="subtle">${sub}</span></span></button>${button(remove,icon('trash'),'',L('Remove','Poista','Ta bort')+' '+title)}</div>`;
  panel(heading(L('Saved trips','Tallennetut retket','Sparade resor'))+`<p>${L('Stored in this browser on this device.','Tallennettu tämän laitteen selaimeen.','Sparas i den här webbläsaren på den här enheten.')}</p>`+
- trips.map(([id,s])=>item(id,byId(id).name,origins[s.origin][lang]+' · '+clock(s.start)+' – '+clock(plan(byId(id),s).back),'stored:'+id,'delete:'+id)).join('')+
+ trips.map(([id,s])=>item(id,byId(id).name,origins[s.origin][lang]+' · '+fmtDay(s.date)+' · '+clock(s.start)+' – '+clock(s.by),'stored:'+id,'delete:'+id)).join('')+
  (plans.length?`<h3 class="box">${rideName()}</h3>`:'')+plans.map((r,i)=>item(r.id,rideTitle(r.id),r.date+' · '+r.time+' · '+r.people+' '+L('people','henkilöä','personer'),'openRide:'+i,'drop:'+i)).join('')+
  (!plans.length&&!trips.length?`<div class="none">${icon('bookmark')}<p>${L('Use the bookmark on a trail to keep its itinerary here.','Tallenna retkisuunnitelma reitin kirjanmerkillä.','Tryck på bokmärket på en led för att spara resplanen här.')}</p>${button('explore',L('Browse trails','Selaa reittejä','Bläddra bland leder'),'primary')}</div>`:''));
 }
 function guide(){
- panel(heading(guideName())+`<div class="notice">${sample()}</div>
+ panel(heading(guideName())+`<div class="notice"><b>HSL · ${schedule.first} – ${schedule.last}</b>${L('All times are local to Helsinki.','Kaikki ajat ovat Suomen aikaa.','Alla tider anges i finsk tid.')}</div>
  <h3>${L('Work backwards from home','Aloita paluuajasta','Börja med hemresan')}</h3>
- <p>${L('Choose where and when to leave, a return deadline and a transport budget per person. Each plan includes the walk to and from the trail, a 30-minute break and at least 15 minutes at the return stop.','Valitse lähtöpaikka ja -aika, paluuaika ja matkakulut henkilöä kohden. Mukana ovat kävelyt pysäkiltä reitille ja takaisin, 30 minuutin tauko ja vähintään 15 minuuttia pysäkillä.','Välj startplats, avresa, senaste hemkomst och resebudget per person. Vi räknar med promenaderna till och från leden, en paus på 30 minuter och minst 15 minuter vid hållplatsen.')}</p>
- <h3>${L('Keep a second option','Varaa toinen vaihtoehto','Ha ett alternativ')}</h3>
- <p>${L('Turn on the missed-bus option to see only trips that still fit if you take a bus an hour later. Trail cards show the hike itself. Open a card for the full journey.','Varaa aikaa seuraavalle bussille. Tällöin näet vain retket, joilta ehdit kotiin myös tuntia myöhemmällä bussilla. Avaa reittikortti nähdäksesi koko matkan.','Välj marginal för en missad buss för att bara se resor där en timme senare buss också fungerar. Kortet visar själva leden. Öppna det för att se hela resan.')}</p>
- <h3>${L('Before travelling','Ennen lähtöä','Före resan')}</h3>
- <p>${L('This is a summer planning demo. Trails and stops are real. Departure times, connections, walking times and difficulty levels are estimates. Prices assume two adult HSL app tickets in two or three zones. Check dates, zones, weather and park notices separately.','Tämä on kesäretken suunnitteludemo. Reitit ja pysäkit ovat todellisia. Aikataulut, yhteydet, kävelyajat ja vaativuus ovat arvioita. Hinnat perustuvat kahteen HSL-sovelluksen aikuisten kahden tai kolmen vyöhykkeen lippuun. Tarkista ajankohdat, vyöhykkeet, sää ja puistojen tiedotteet.','Detta är en demo för sommarutflykter. Lederna och hållplatserna finns. Tider, förbindelser, gångtider och svårigheter är uppskattningar. Priset bygger på två vuxenbiljetter för två eller tre zoner i HSL-appen. Kontrollera datum, zoner, väder och parkmeddelanden.')}</p>
+ <p>${L('Choose your travel day, starting point, earliest departure and return deadline. Allow time for walking, a 30-minute break and at least 15 minutes at the return stop. The missed-bus switch checks a later connection too.','Valitse retkipäivä, lähtöpaikka sekä aikaisin lähtö- ja viimeinen paluuaika. Mukana ovat kävelyt, 30 minuutin tauko ja vähintään 15 minuuttia pysäkillä. Voit myös varata aikaa seuraavalle bussille.','Välj resdag, startplats, tidigaste avresa och senaste hemkomst. Vi räknar med promenader, en paus på 30 minuter och minst 15 minuter vid hållplatsen. Du kan också kräva en senare förbindelse.')}</p>
+ <h3>${L('Reading the timetable','Aikataulun lukeminen','Så läser du tidtabellen')}</h3>
+ <p>${L('Luonto checks selected HSL lines and allows 10–14 minutes for transfers. Times marked live use HSL predictions at the time you open the plan. Reopen the trip to recalculate. The other times follow the published timetable. Walking times and fares are estimates. Check the full route, zones, daylight and conditions before travelling.','Luonto tarkistaa valitut HSL-linjat ja varaa vaihtoihin 10–14 minuuttia. Reaaliaikamerkintä tarkoittaa HSL:n ennustetta avaushetkellä. Avaa retki uudelleen päivittääksesi sen. Muut ajat ovat aikataulusta. Kävelyajat ja hinnat ovat arvioita. Tarkista reitti, vyöhykkeet, päivänvalo ja olosuhteet ennen lähtöä.','Luonto kontrollerar utvalda HSL-linjer med 10–14 minuter för byten. Realtid avser HSL:s prognoser när du öppnar resan. Öppna den igen för att räkna om. Övriga tider följer tidtabellen. Gångtider och priser är uppskattningar. Kontrollera rutt, zoner, dagsljus och förhållanden före resan.')}</p>
  <div class="linkrow">${link(urls.transit,'HSL')}${link(urls.fares,L('Fares','Lippujen hinnat','Biljettpriser'))}${link('https://www.luontoon.fi/en','Luontoon.fi')}</div>`);
 }
 function credits(){
  panel(heading(L('Sources & photography','Lähteet ja kuvat','Källor och bilder'))+
  `<p>${L('This independent preview uses regional photography. Check the original pages for current routes and access.','Itsenäinen esittely käyttää alueen kuvia. Tarkista ajantasaiset reitit alkuperäisiltä sivuilta.','Denna fristående förhandsvisning använder bilder från området. Kontrollera aktuella leder på originalsidorna.')}</p>
  <div class="linkrow">${[ ['access','HSL'],['fares','HSL 2027'],['gate','Haltia'],['loops','Nuuksio'],['sipoo','Sipoonkorpi'],['karvia','Karvia'],['salomaa','Kauhalammin kierros'],['taxi','Karvia.fi'] ].map(([k,n])=>link(urls[k],n)).join('')}</div>
+ <div class="linkrow">${link('https://www.hsl.fi/en/hsl/open-data','© HSL '+schedule.source.slice(0,10))}${link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')} · ${L('Selected timetables and predictions','Valitut aikataulut ja ennusteet','Utvalda tidtabeller och prognoser')}</div>
  <details class="box"><summary>${L('Photo credits','Kuvalähteet','Bildkällor')}</summary>${Object.entries(photoCredits).map(([id,url])=>`<div class="linkrow">${link(url,(byId(id)?.name||({ride:'Karvia',salomaa:'Salomaa',nuuksio:'Nuuksio',kauhaneva:'Kauhaneva',sipoonkorpi:'Sipoonkorpi'})[id])+' · '+new URL(url).hostname.replace('www.',''))}</div>`).join('')}</details>
  <div class="linkrow">${link('assets/dm-sans-license.txt','DM Sans')}${link('assets/fraunces-license.txt','Fraunces')}</div>`);
 }
@@ -198,20 +250,21 @@ const rideIds=['salomaa',...trails.map(t=>t.id)];
 const rideTitle=id=>id==='salomaa'?'Karvia – Salomaa':({gate:'Espoon keskus – Haltia',ponds:'Espoon keskus – Haukkalampi',lime:'Tikkurila – Sotunki',land:'Itäkeskus – Knuters'})[byId(id).gateway];
 const rideTrail=id=>id==='salomaa'?'Kauhalammin kierros':byId(id).name;
 let editing=-1;
-function openRide(id='salomaa',index=-1){
+function openRide(id='salomaa',index=-1,restore=null){
  editing=index;
- const now=new Date(), day=new Date(Math.max(now.getTime(),Date.UTC(now.getUTCFullYear(),5,1)));
- day.setUTCDate(day.getUTCDate()+((13-day.getUTCDay())%7));
- const v=plans[index]||{id,date:day.toISOString().slice(0,10),time:'10:00',returnAt:'15:30',people:4,price:60};
+ const day=current?.settings.date||state.date;
+ const v=restore||plans[index]||{id,date:day,time:'10:00',returnAt:'15:30',people:4,price:60};
  const entry=(key,title,type,value,props='')=>`<label class="selector"><span>${title}</span><input class="editor" id="ride-${key}" type="${type}" value="${value}" required ${props}></label>`;
- panel(heading(rideName())+`<div class="subtle">${L('Plan a taxi with friends. Prices are examples until you enter a quote. No booking or public listing.','Suunnittele yhteinen taksimatka. Syötä oma hintatarjous esimerkkihinnan tilalle. Ei varausta tai julkaisua.','Planera en taxiresa med vänner. Ersätt exempelpriset med en offert. Ingen bokning eller publicering.')}</div>
+ panel(heading(rideName())+`<div class="subtle">${L('Find a group or calculate a fare privately. Enter a taxi quote to replace the example. No taxi is booked.','Etsi ryhmä tai laske hinta yksityisesti. Korvaa esimerkkihinta tarjouksella. Taksia ei varata.','Hitta en grupp eller räkna privat. Ersätt exempelpriset med en offert. Ingen taxi bokas.')}</div>
+ <div class="actions">${button('mine',L('My groups','Omat ryhmät','Mina grupper'),'secondary')}</div>
  <form id="rideForm">${choice('ride-id',L('Trail','Reitti','Led'),rideIds,v.id,rideTrail)}
  <div id="ridePath"></div>
  ${entry('date',L('Trip date','Retkipäivä','Datum'),'date',v.date)}
  <div class="pair">${entry('time',L('Pickup','Nouto','Hämtning'),'time',v.time)}${entry('returnAt',L('Return pickup','Paluunouto','Returhämtning'),'time',v.returnAt)}</div>
  <div class="pair">${entry('price',L('One-way taxi (€)','Taksi yhteen suuntaan (€)','Taxi enkel resa (€)'),'number',v.price,'min="0.01" max="9999" step="0.01"')}${choice('ride-people',L('People, incl. you','Henkilöt, sinä mukana','Antal inkl. dig'),seq(1,8),v.people,i=>i)}</div>
  <div id="rideTotal" aria-live="polite"></div>
- <div class="actions"><button type="submit" class="primary">${icon('copy')}${L('Copy invitation','Kopioi kutsu','Kopiera inbjudan')}</button>${button('keepRide',L('Save plan','Tallenna','Spara plan'),'secondary')}</div>
+ <div class="actions">${button('matches',icon('people')+L('Find a group','Etsi ryhmä','Hitta en grupp'),'primary')}</div>
+ <div class="actions"><button type="submit" class="secondary">${icon('copy')}${L('Copy invitation','Kopioi kutsu','Kopiera inbjudan')}</button>${button('keepRide',L('Save plan','Tallenna','Spara plan'),'secondary')}</div>
  <div id="copyMessage" aria-live="polite" class="subtle"></div></form>`,v.id);
  rideTotal();
 }
@@ -248,6 +301,7 @@ async function copyRide(){
 }
 function runSearch(){
  const by=$('planner').elements.by;
+ if(!$('day').reportValidity())return;
  by.setCustomValidity(draft.by<=draft.start?L('Choose a return after departure.','Valitse lähtöä myöhempi paluuaika.','Välj en senare hemresa.'):'' );
  if(!$('planner').reportValidity())return;
  state={...draft};resultList();showResults();
@@ -260,13 +314,25 @@ function closePanel(){
 function doAction(buttonNode){
  const [act,key]=buttonNode.dataset.action.split(':');
  switch(act){
+  case 'matches':if($('rideForm').reportValidity())rideMatches(rideFields());break;
+  case 'mine':myGroups();break;
+  case 'create':groupChange('create','',buttonNode);break;
+  case 'group':showGroup(key);break;
+  case 'join':case 'leave':case 'cancel':groupChange(act,key,buttonNode);break;
+  case 'returnRide':openRide(rideDraft.id,editing,rideDraft);break;
+  case 'board':refreshUpdates(true);break;
   case 'menu':panel(heading(L('Menu','Valikko','Meny'))+`<div id="menuList">${listNav()}${button('saved',saveName())}</div>`);break;
   case 'top':window.scrollTo({top:0});break;
   case 'explore':closePanel();showResults();break;
   case 'prev':case 'next':
    scene=(scene+(act==='prev'?2:1))%3;gallery();$('gallery').querySelector('[data-action="'+act+'"]').focus({preventScroll:true});break;
   case 'saved':savedList();break;
-  case 'stored':detail(byId(key),saved[key],'saved');break;
+  case 'stored':{
+    const item=saved[key],t=byId(key);
+    if(plan(t,item)?.fits)detail(t,item,'saved');
+    else panel(heading(t.name)+`<p>${L('This saved trip no longer fits the timetable. Choose another date or time.','Tallennettu retki ei enää sovi aikatauluun. Valitse uusi päivä tai aika.','Den sparade resan passar inte längre. Välj ett nytt datum eller en ny tid.')}</p><div class="actions">${button('explore',L('Browse trails','Selaa reittejä','Bläddra bland leder'),'primary')}${button('saved',saveName(),'secondary')}</div>`);
+    break;
+  }
   case 'save':save(key);break;
   case 'delete':delete saved[key];write('trips',saved);utilities();resultList();savedList();break;
   case 'guide':guide();break;
@@ -284,7 +350,7 @@ function doAction(buttonNode){
   }
   case 'detail':detail(byId(key),state);break;
   case 'offline':download();break;
-  case 'reset':draft={...defaults};state={...defaults};renderForm();resultList();break;
+  case 'reset':draft={...defaults,date:finNow().mins>defaults.start?plusDay(finNow().day):finNow().day};state={...draft};renderForm();resultList();break;
   case 'clear':case 'apply':
    for(const id of ['park','grade','pace','sort'])draft[id]=act==='clear'?defaults[id]:Number($(id).value);
    closePanel();runSearch();break;
@@ -299,6 +365,11 @@ document.addEventListener('click',e=>{
 $('panel').addEventListener('close',()=>{if(!$('panel').open)current=null});
 document.addEventListener('change',e=>{
  const target=e.target;
+ if(target.id==='day'){
+   if(!target.checkValidity()){target.reportValidity();return}
+   draft.date=state.date=target.value;resultList();$('day').focus({preventScroll:true});
+   if(state.date===finNow().day)refreshUpdates();return;
+ }
  if(target.id==='lang'){
    lang=Number(target.value);write('lang',lang);renderPage();return;
  }
@@ -323,6 +394,9 @@ document.addEventListener('input',e=>{if(e.target.closest('#rideForm'))rideTotal
 document.addEventListener('submit',e=>{
  e.preventDefault();
  if(e.target.id==='planner')runSearch();
+ if(e.target.id==='noteForm')groupChange('say',e.target.dataset.group,e.submitter);
  if(e.target.id==='rideForm')copyRide();
 });
 renderPage();
+
+if(state.date===finNow().day)refreshUpdates();

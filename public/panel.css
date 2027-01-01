@@ -151,3 +151,16 @@ dialog{width:100%;max-height:94svh;margin:auto auto 0;border-radius:21px 21px 0 
 #message button:hover{text-decoration:underline;border-color:transparent}
 @media(max-width:670px){#message button{display:inline;border:0}.scenes:after{background:linear-gradient(90deg,rgba(8,28,22,.43),rgba(8,28,22,.2)),linear-gradient(180deg,rgba(7,25,19,.38),rgba(8,25,17,.15) 42%,rgba(5,24,18,.52))}.tools{flex-wrap:wrap}}
 @media(max-width:375px){.tools .chip{padding-inline:10px;font-size:.875rem}}
+.serviceDay,.serviceDay label,.busrow{display:flex;gap:12px;align-items:center}
+.serviceDay{flex-wrap:wrap;margin-top:16px;color:var(--dim);font-size:.94rem}
+.serviceDay label{font-weight:700;color:var(--ink)}
+.serviceDay input{border:1px solid #cbd5cd;appearance:auto;padding:8px 12px;background:white;border-radius:10px;color:var(--green);min-height:42px;font-size:1rem}
+.busrow{padding:12px 0;border-top:1px solid var(--line);margin-top:10px;font-size:.94rem}
+.busrow small{margin-left:auto;color:var(--green);font-size:.875rem}
+.groupCard{border-bottom:1px solid var(--line);padding:18px 0;line-height:1.6}
+.groupCard .actions,#noteForm .actions{margin-top:12px}
+.notes{max-height:290px;overflow:auto}
+.note{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.note b{font-size:.875rem;color:var(--green)}
+button:disabled{opacity:.6;cursor:wait}
+@media(max-width:440px){.serviceDay{gap:8px}.serviceDay label{gap:8px}.serviceDay input{max-width:152px;padding:7px}.serviceDay>span{font-size:.88rem}.inside .timeline li{grid-template-columns:50px minmax(0,1fr);gap:5px}.timeline li div{overflow-wrap:anywhere;padding-left:15px}}
